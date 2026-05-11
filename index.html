@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard de Scores — SMWB & ADMX</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3350;
+    --accent: #6c63ff;
+    --accent2: #00d4aa;
+    --accent3: #ff6b6b;
+    --accent4: #ffd166;
+    --text: #e8eaf6;
+    --text-muted: #8892b0;
+    --green: #00d4aa;
+    --red: #ff6b6b;
+    --yellow: #ffd166;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, #1a1d27 0%, #22263a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 20px rgba(0,0,0,0.4);
+  }
+  header h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.5px; }
+  header h1 span { color: var(--accent); }
+  .header-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .badge { background: var(--accent); color: #fff; font-size: 0.7rem; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+
+  .controls {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 32px;
+    display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap;
+  }
+  .control-group { display: flex; flex-direction: column; gap: 4px; }
+  .control-group label { font-size: 0.68rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+
+  select, input[type="text"], input[type="number"] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  select { min-width: 185px; }
+  select:hover, input:hover { border-color: var(--accent); }
+  select:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108,99,255,0.2); }
+
+  .tabs {
+    display: flex;
+    background: var(--surface2);
+    border-radius: 9px;
+    padding: 3px;
+    border: 1px solid var(--border);
+  }
+  .tab-btn {
+    background: transparent; border: none; color: var(--text-muted);
+    padding: 6px 15px; border-radius: 6px; cursor: pointer;
+    font-size: 0.82rem; font-weight: 600; transition: all 0.2s; white-space: nowrap;
+  }
+  .tab-btn.active { background: var(--accent); color: #fff; }
+  .tab-btn.active.week-active { background: #00b4d8; }
+  .tab-btn.active.month-active { background: #f77f00; }
+  .tab-btn:hover:not(.active) { color: var(--text); background: rgba(255,255,255,0.06); }
+
+  .btn {
+    padding: 7px 16px; border-radius: 8px; border: none;
+    cursor: pointer; font-size: 0.83rem; font-weight: 600;
+    transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #5a52e0; transform: translateY(-1px); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-warning { background: rgba(247,127,0,0.15); color: #f77f00; border: 1px solid rgba(247,127,0,0.3); }
+  .btn-warning:hover { background: rgba(247,127,0,0.25); }
+
+  main { padding: 22px 32px; }
+
+  .stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 18px;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 4px; height: 100%; border-radius: 12px 0 0 12px;
+  }
+  .stat-card.c1::before { background: var(--accent); }
+  .stat-card.c2::before { background: var(--green); }
+  .stat-card.c3::before { background: var(--yellow); }
+  .stat-card.c4::before { background: var(--red); }
+  .stat-card .label { font-size: 0.69rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 7px; }
+  .stat-card .value { font-size: 1.9rem; font-weight: 800; line-height: 1; }
+  .stat-card .sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 5px; }
+  .stat-card .trend { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 600; margin-top: 4px; }
+  .trend.up { color: var(--green); }
+  .trend.down { color: var(--red); }
+  .trend.flat { color: var(--text-muted); }
+
+  .chart-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; margin-bottom: 20px; }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 20px;
+  }
+  .chart-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+  .chart-card-header h3 { font-size: 0.88rem; color: var(--text); font-weight: 700; }
+  .chart-card-header .sub-label { font-size: 0.72rem; color: var(--text-muted); }
+  .chart-wrap { position: relative; }
+
+  /* period filter badges inside chart */
+  .period-filter-badge {
+    font-size: 0.69rem; font-weight: 700; padding: 2px 9px; border-radius: 20px;
+    letter-spacing: 0.4px;
+  }
+  .pf-all  { background: rgba(108,99,255,0.15); color: var(--accent); }
+  .pf-week { background: rgba(0,180,216,0.15);  color: #00b4d8; }
+  .pf-month{ background: rgba(247,127,0,0.15);  color: #f77f00; }
+
+  /* week/month tags on table headers */
+  .ph-week  { color: #00b4d8; }
+  .ph-month { color: #f77f00; }
+  .ph-type-dot {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    margin-right: 4px; vertical-align: middle;
+  }
+  .ph-type-dot.week  { background: #00b4d8; }
+  .ph-type-dot.month { background: #f77f00; }
+
+  .table-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 20px;
+    margin-bottom: 22px; overflow-x: auto;
+  }
+  .table-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+  .table-card-header h3 { font-size: 0.88rem; color: var(--text); font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+  th {
+    text-align: left; padding: 9px 12px;
+    background: var(--surface2);
+    color: var(--text-muted); font-size: 0.69rem; text-transform: uppercase; letter-spacing: 0.8px;
+    font-weight: 600; border-bottom: 1px solid var(--border);
+  }
+  td { padding: 9px 12px; border-bottom: 1px solid rgba(46,51,80,0.5); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(108,99,255,0.05); }
+  .score-pill {
+    display: inline-block; padding: 3px 9px; border-radius: 20px;
+    font-size: 0.78rem; font-weight: 700; min-width: 48px; text-align: center;
+  }
+  .score-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .score-bar { height: 5px; border-radius: 3px; flex: 1; background: var(--surface2); overflow: hidden; min-width: 40px; }
+  .score-bar-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+  .s-high { background: rgba(0,212,170,0.15); color: var(--green); }
+  .s-med  { background: rgba(255,209,102,0.15); color: var(--yellow); }
+  .s-low  { background: rgba(255,107,107,0.15); color: var(--red); }
+  .s-none { background: rgba(136,146,176,0.1);  color: var(--text-muted); }
+
+  /* ── MODALS ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.72); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 26px 30px;
+    width: 560px; max-width: 96vw;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.55);
+    max-height: 90vh; display: flex; flex-direction: column;
+  }
+  .modal h2 { font-size: 1.05rem; margin-bottom: 18px; flex-shrink: 0; }
+  .modal-body { overflow-y: auto; flex: 1; padding-right: 4px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; flex-shrink: 0; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .form-group label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600; }
+  .form-group input, .form-group select { min-width: unset; width: 100%; }
+
+  /* Edit periods list */
+  .period-edit-row {
+    display: grid; grid-template-columns: 1fr 130px 36px; gap: 8px;
+    align-items: center; padding: 8px 0;
+    border-bottom: 1px solid rgba(46,51,80,0.5);
+  }
+  .period-edit-row:last-child { border-bottom: none; }
+  .period-edit-row input { padding: 6px 10px; font-size: 0.84rem; }
+  .period-edit-row select { padding: 6px 8px; font-size: 0.82rem; }
+  .period-type-tag {
+    display: inline-block; font-size: 0.65rem; font-weight: 700;
+    padding: 2px 7px; border-radius: 20px; margin-left: 6px;
+    vertical-align: middle;
+  }
+  .tag-week  { background: rgba(0,180,216,0.15); color: #00b4d8; }
+  .tag-month { background: rgba(247,127,0,0.15);  color: #f77f00; }
+
+  .btn-icon {
+    width: 32px; height: 32px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text-muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 1rem;
+    transition: all 0.2s;
+  }
+  .btn-icon:hover { border-color: var(--red); color: var(--red); background: rgba(255,107,107,0.08); }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .score-type-pill {
+    display: inline-block; padding: 2px 9px; border-radius: 20px;
+    font-size: 0.69rem; font-weight: 700;
+    background: rgba(108,99,255,0.15); color: var(--accent);
+    vertical-align: middle; margin-left: 6px;
+  }
+
+  @media (max-width: 900px) {
+    .stat-cards { grid-template-columns: 1fr 1fr; }
+    .chart-grid { grid-template-columns: 1fr; }
+    main { padding: 14px; }
+    .controls { padding: 10px 14px; }
+    header { padding: 14px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div>
+    <h1>Dashboard <span>SMWB & ADMX</span> — Scores</h1>
+  </div>
+  <div class="header-right">
+    <span class="badge" id="lastUpdated">Mayo 2026</span>
+    <button class="btn btn-warning" onclick="openEditModal()">✏️ Editar Períodos</button>
+    <button class="btn btn-primary" onclick="openAddModal()">＋ Agregar Período</button>
+  </div>
+</header>
+
+<!-- CONTROLS -->
+<div class="controls">
+  <div class="control-group">
+    <label>Cliente</label>
+    <select id="clientSelect" onchange="render()">
+      <option value="ALL">Todos los clientes</option>
+    </select>
+  </div>
+  <div class="control-group">
+    <label>Categoría</label>
+    <div class="tabs" id="catTabs">
+      <button class="tab-btn active" onclick="setCategory('websites', this)">Websites</button>
+      <button class="tab-btn" onclick="setCategory('brands', this)">Brands</button>
+    </div>
+  </div>
+  <div class="control-group">
+    <label>Tipo de Score</label>
+    <div class="tabs" id="scoreTypeTabs">
+      <button class="tab-btn active" onclick="setScoreType('campaigns', this)">Campaigns</button>
+      <button class="tab-btn" onclick="setScoreType('secondary', this)" id="secondaryTab">Advertisers</button>
+    </div>
+  </div>
+  <div class="control-group">
+    <label>Vista de Períodos</label>
+    <div class="tabs" id="periodFilterTabs">
+      <button class="tab-btn active" onclick="setPeriodFilter('all', this)">Todos</button>
+      <button class="tab-btn" onclick="setPeriodFilter('week', this)" style="color:#00b4d8">📅 Semanas</button>
+      <button class="tab-btn" onclick="setPeriodFilter('month', this)" style="color:#f77f00">🗓 Meses</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main>
+  <div class="stat-cards" id="statCards"></div>
+
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <h3 id="trendTitle">Evolución de Scores por Período</h3>
+        <span class="period-filter-badge pf-all" id="trendFilterBadge">Todos los períodos</span>
+      </div>
+      <div class="chart-wrap"><canvas id="trendChart" height="240"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <h3>Distribución de Scores</h3>
+        <span class="period-filter-badge pf-all" id="distLabel">Último período</span>
+      </div>
+      <div class="chart-wrap"><canvas id="distChart" height="240"></canvas></div>
+    </div>
+  </div>
+
+  <div class="chart-card" style="margin-bottom:20px">
+    <div class="chart-card-header">
+      <h3 id="barTitle">Comparativa de Clientes — Último Período</h3>
+      <span class="period-filter-badge pf-all" id="barFilterBadge"></span>
+    </div>
+    <div class="chart-wrap"><canvas id="barChart" height="110"></canvas></div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-card-header">
+      <h3 id="tableTitle">Tabla de Scores por Período</h3>
+    </div>
+    <div id="tableWrap"></div>
+  </div>
+</main>
+
+<!-- ══ MODAL: AGREGAR PERÍODO ══ -->
+<div class="modal-overlay" id="addModalOverlay">
+  <div class="modal">
+    <h2>➕ Agregar Nuevo Período</h2>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Nombre del Período</label>
+        <input type="text" id="newPeriodName" placeholder="Ej: WEEK2 MAY, JUNE, Q2…">
+      </div>
+      <div class="form-group">
+        <label>Tipo de Período</label>
+        <select id="newPeriodType">
+          <option value="week">📅 Semanal</option>
+          <option value="month">🗓 Mensual</option>
+        </select>
+      </div>
+      <p style="font-size:0.8rem;color:var(--text-muted);margin:10px 0 6px">Scores por cliente (0–100). Deja vacío si no aplica.</p>
+      <div id="clientInputs"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeAddModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="addPeriod()">Guardar Período</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: EDITAR PERÍODOS ══ -->
+<div class="modal-overlay" id="editModalOverlay">
+  <div class="modal">
+    <h2>✏️ Editar Períodos</h2>
+    <div class="modal-body" id="editPeriodsList"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeEditModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveEditedPeriods()">Guardar Cambios</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ─────────────────────────────────────────────────────────────────────
+const BASE_DATA = {
+  websites: {
+    campaigns: {
+      "Swell Media CL":       [0,0,0,100,69],
+      "Untold CO":            [0,0,0,0,0],
+      "Reset PE":             [37,0,0,0,0],
+      "Grupo Agea Clarín AR": [52.25,100,94.33,97.4,79.4],
+      "Prisa CL":             [38.82,23.35,54.31,58.63,0],
+      "El Tiempo CO":         [4.2,35.03,76.18,74,73.41],
+      "LUN CL":               [0,0,0,0,0],
+      "La Nación AR":         [78.4,76.4,95.6,97.4,99],
+      "CMI MX":               [0,0,0,0,0],
+      "Semana CO":            [0,0,0,0,0],
+      "Diario Financiero CL": [34.75,22.75,35.75,38.87,37],
+      "Estadao BR":           [53.55,52.45,100,0,0]
+    },
+    advertisers: {
+      "Swell Media CL":       [0,0,0,32,31],
+      "Untold CO":            [0,0,0,0,0],
+      "Reset PE":             [10,0,0,0,0],
+      "Grupo Agea Clarín AR": [15.88,30,79.67,67,51.4],
+      "Prisa CL":             [11.94,14.29,46.56,43.06,0],
+      "El Tiempo CO":         [52.37,6.69,46.57,47.57,46.14],
+      "LUN CL":               [0,0,0,0,0],
+      "La Nación AR":         [26,20.4,78.8,67.8,70],
+      "CMI MX":               [0,0,0,0,0],
+      "Semana CO":            [0,0,0,0,0],
+      "Diario Financiero CL": [15.38,9.5,39.88,30.13,23.38],
+      "Estadao BR":           [32.18,52,100,0,0]
+    }
+  },
+  brands: {
+    campaigns: {
+      "Swell Media CL":       [62.28,47.29,66.27,83.04,65.4],
+      "Untold CO":            [58.75,16.67,100,0,0],
+      "Reset PE":             [62.77,46.81,58.39,50.9,100],
+      "Grupo Agea Clarín AR": [72.38,0,0,78.8,100],
+      "Prisa CL":             [82,0,92.36,0,0],
+      "El Tiempo CO":         [64.24,72.88,54,50,50],
+      "LUN CL":               [0,0,0,0,0],
+      "La Nación AR":         [70.41,50,85.71,78.57,76.5],
+      "CMI MX":               [74.33,0,100,70,66.5],
+      "Semana CO":            [25,0,0,75,77.79],
+      "Diario Financiero CL": [0,0,0,0,0],
+      "Estadao BR":           [84.09,85.83,0,100,85.29]
+    },
+    publishers: {
+      "Swell Media CL":       [25.43,28.05,54.79,55.63,52.61],
+      "Untold CO":            [17.65,0,3,0,0],
+      "Reset PE":             [42.68,24.38,43.83,41.67,41.46],
+      "Grupo Agea Clarín AR": [17.13,0,0,51,45],
+      "Prisa CL":             [6.88,0,38.82,0,0],
+      "El Tiempo CO":         [9.07,8.63,23.31,32.71,25.29],
+      "LUN CL":               [0,0,0,0,0],
+      "La Nación AR":         [25.09,50,49.86,73.57,52.5],
+      "CMI MX":               [4.33,0,0,80,41.5],
+      "Semana CO":            [8,0,0,50,44.33],
+      "Diario Financiero CL": [0,0,0,0,0],
+      "Estadao BR":           [25.98,63.58,0,83.25,82.65]
+    }
+  }
+};
+
+// Each period: { name, type: 'week' | 'month' }
+let periods = [
+  { name: 'NOV-JAN',   type: 'month' },
+  { name: 'FEB',       type: 'month' },
+  { name: 'MARCH',     type: 'month' },
+  { name: 'APRIL',     type: 'month' },
+  { name: 'WEEK1 MAY', type: 'week'  }
+];
+
+let data = JSON.parse(JSON.stringify(BASE_DATA));
+
+// State
+let currentCategory  = 'websites';
+let currentScoreType = 'campaigns';
+let currentClient    = 'ALL';
+let periodFilter     = 'all'; // 'all' | 'week' | 'month'
+
+let trendChartInst = null;
+let distChartInst  = null;
+let barChartInst   = null;
+
+const PALETTE = [
+  '#6c63ff','#00d4aa','#ff6b6b','#ffd166','#4cc9f0','#f77f00',
+  '#7bed9f','#ff4d6d','#a29bfe','#00cec9','#fd79a8','#e17055'
+];
+
+function hex2rgba(hex, alpha) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+function getColor(i, alpha=1) {
+  const hex = PALETTE[i % PALETTE.length];
+  return alpha===1 ? hex : hex2rgba(hex, alpha);
+}
+function scoreClass(v) {
+  if (v===0) return 's-none';
+  if (v>=70) return 's-high';
+  if (v>=40) return 's-med';
+  return 's-low';
+}
+function scoreColor(v) {
+  if (v===0) return '#8892b0';
+  if (v>=70) return '#00d4aa';
+  if (v>=40) return '#ffd166';
+  return '#ff6b6b';
+}
+
+// ─── FILTERED PERIODS ─────────────────────────────────────────────────────────
+// Returns array of { name, type, globalIndex }
+function getFilteredPeriods() {
+  return periods
+    .map((p, i) => ({ ...p, globalIndex: i }))
+    .filter(p => periodFilter === 'all' || p.type === periodFilter);
+}
+
+function filterBadgeClass(f) {
+  return f==='week' ? 'pf-week' : f==='month' ? 'pf-month' : 'pf-all';
+}
+function filterBadgeLabel(f) {
+  return f==='week' ? '📅 Solo semanas' : f==='month' ? '🗓 Solo meses' : 'Todos los períodos';
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function init() {
+  const sel = document.getElementById('clientSelect');
+  const clients = Object.keys(data.websites.campaigns);
+  sel.innerHTML = '<option value="ALL">Todos los clientes</option>';
+  clients.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c; o.textContent = c; sel.appendChild(o);
+  });
+  render();
+}
+
+// ─── CONTROLS ────────────────────────────────────────────────────────────────
+function setCategory(cat, btn) {
+  currentCategory = cat;
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('secondaryTab').textContent = cat==='websites' ? 'Advertisers' : 'Publishers';
+  if (currentScoreType !== 'secondary') {
+    currentScoreType = 'campaigns';
+    document.getElementById('scoreTypeTabs').querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.getElementById('scoreTypeTabs').querySelectorAll('.tab-btn')[0].classList.add('active');
+  }
+  render();
+}
+
+function setScoreType(type, btn) {
+  currentScoreType = type;
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+function setPeriodFilter(f, btn) {
+  periodFilter = f;
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+document.getElementById('clientSelect').addEventListener('change', function() {
+  currentClient = this.value; render();
+});
+
+// ─── RESOLVE ──────────────────────────────────────────────────────────────────
+function resolveData() {
+  const secKey = currentCategory==='websites' ? 'advertisers' : 'publishers';
+  return data[currentCategory][currentScoreType==='campaigns' ? 'campaigns' : secKey];
+}
+
+function getClients() {
+  const d = resolveData();
+  return currentClient==='ALL' ? Object.keys(d) : [currentClient];
+}
+
+// ─── STATS CARDS ─────────────────────────────────────────────────────────────
+function renderStats() {
+  const d = resolveData();
+  const clients = getClients();
+  const fp = getFilteredPeriods();
+  if (!fp.length) {
+    document.getElementById('statCards').innerHTML = `<div style="grid-column:1/-1;color:var(--text-muted);padding:12px 0">No hay períodos para mostrar con el filtro seleccionado.</div>`;
+    return;
+  }
+  const lastGI = fp[fp.length-1].globalIndex;
+  const prevGI = fp.length>1 ? fp[fp.length-2].globalIndex : lastGI;
+
+  const lastScores = clients.map(c=>d[c]?(d[c][lastGI]||0):0).filter(v=>v>0);
+  const prevScores = clients.map(c=>d[c]?(d[c][prevGI]||0):0).filter(v=>v>0);
+  const avg = lastScores.length ? lastScores.reduce((a,b)=>a+b,0)/lastScores.length : 0;
+  const prevAvg = prevScores.length ? prevScores.reduce((a,b)=>a+b,0)/prevScores.length : 0;
+  const maxScore = lastScores.length ? Math.max(...lastScores) : 0;
+  const maxClient = clients.find(c=>d[c]&&d[c][lastGI]===maxScore)||'—';
+  const activeClients = clients.filter(c=>d[c]&&d[c][lastGI]>0).length;
+  const delta = avg - prevAvg;
+  const trendArrow = delta>2?'▲':delta<-2?'▼':'→';
+  const trendClass = delta>2?'up':delta<-2?'down':'flat';
+
+  document.getElementById('statCards').innerHTML = `
+    <div class="stat-card c1">
+      <div class="label">Promedio — ${fp[fp.length-1].name}</div>
+      <div class="value" style="color:${scoreColor(avg)}">${avg.toFixed(1)}</div>
+      <div class="trend ${trendClass}">${trendArrow} ${delta>=0?'+':''}${delta.toFixed(1)} vs anterior</div>
+    </div>
+    <div class="stat-card c2">
+      <div class="label">Score Máximo</div>
+      <div class="value" style="color:var(--green)">${maxScore.toFixed(1)}</div>
+      <div class="sub">${maxClient}</div>
+    </div>
+    <div class="stat-card c3">
+      <div class="label">Clientes Activos</div>
+      <div class="value" style="color:var(--yellow)">${activeClients}</div>
+      <div class="sub">de ${clients.length} total</div>
+    </div>
+    <div class="stat-card c4">
+      <div class="label">Períodos Visibles</div>
+      <div class="value" style="color:var(--accent)">${fp.length}</div>
+      <div class="sub">${fp[0].name} → ${fp[fp.length-1].name}</div>
+    </div>`;
+}
+
+// ─── TREND CHART ──────────────────────────────────────────────────────────────
+function renderTrend() {
+  const d = resolveData();
+  const clients = getClients();
+  const fp = getFilteredPeriods();
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  if (trendChartInst) trendChartInst.destroy();
+
+  const secLabel = currentCategory==='websites' ? 'Advertisers' : 'Publishers';
+  const typeLabel = currentScoreType==='campaigns' ? 'Campaigns' : secLabel;
+  document.getElementById('trendTitle').textContent =
+    currentClient==='ALL'
+      ? `Evolución de Scores — ${typeLabel}`
+      : `${currentClient} — Evolución`;
+
+  const badge = document.getElementById('trendFilterBadge');
+  badge.textContent = filterBadgeLabel(periodFilter);
+  badge.className = 'period-filter-badge ' + filterBadgeClass(periodFilter);
+
+  if (!fp.length) { trendChartInst = null; return; }
+
+  const labels = fp.map(p => {
+    const icon = p.type==='week' ? '📅' : '🗓';
+    return icon + ' ' + p.name;
+  });
+
+  const datasets = clients.map((c, i) => ({
+    label: c,
+    data: fp.map(p => d[c] ? +(d[c][p.globalIndex]||0).toFixed(2) : 0),
+    borderColor: getColor(i),
+    backgroundColor: getColor(i, 0.07),
+    borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 6,
+    tension: 0.35,
+    fill: currentClient !== 'ALL'
+  }));
+
+  trendChartInst = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          display: clients.length <= 6,
+          labels: { color: '#8892b0', font: { size: 11 }, boxWidth: 12 }
+        },
+        tooltip: {
+          backgroundColor: '#22263a', borderColor: '#2e3350', borderWidth: 1,
+          titleColor: '#e8eaf6', bodyColor: '#8892b0',
+          callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y.toFixed(1)}` }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(46,51,80,0.5)' }, ticks: { color: '#8892b0', font: { size: 11 } } },
+        y: { min:0, max:105, grid: { color: 'rgba(46,51,80,0.5)' }, ticks: { color: '#8892b0', font: { size: 11 }, callback: v=>v.toFixed(0) } }
+      }
+    }
+  });
+}
+
+// ─── DISTRIBUTION CHART ───────────────────────────────────────────────────────
+function renderDist() {
+  const d = resolveData();
+  const clients = getClients();
+  const fp = getFilteredPeriods();
+  const ctx = document.getElementById('distChart').getContext('2d');
+  if (distChartInst) distChartInst.destroy();
+
+  const lastP = fp.length ? fp[fp.length-1] : null;
+  const badge = document.getElementById('distLabel');
+
+  if (!lastP) {
+    badge.textContent = 'Sin datos'; badge.className = 'period-filter-badge pf-all';
+    distChartInst = null; return;
+  }
+  badge.textContent = (lastP.type==='week'?'📅 ':'🗓 ') + lastP.name;
+  badge.className = 'period-filter-badge ' + (lastP.type==='week'?'pf-week':'pf-month');
+
+  const scores = clients.map(c => d[c] ? +(d[c][lastP.globalIndex]||0).toFixed(1) : 0);
+  const high = scores.filter(s=>s>=70).length;
+  const med  = scores.filter(s=>s>=40&&s<70).length;
+  const low  = scores.filter(s=>s>0&&s<40).length;
+  const none = scores.filter(s=>s===0).length;
+
+  distChartInst = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Alto ≥70','Medio 40-69','Bajo <40','Sin datos'],
+      datasets: [{ data:[high,med,low,none],
+        backgroundColor:['#00d4aa','#ffd166','#ff6b6b','#2e3350'],
+        borderColor:'#1a1d27', borderWidth:3, hoverOffset:8 }]
+    },
+    options: {
+      responsive: true, cutout:'68%',
+      plugins: {
+        legend: { position:'bottom', labels:{ color:'#8892b0', font:{size:10}, boxWidth:11, padding:10 } },
+        tooltip: { backgroundColor:'#22263a', borderColor:'#2e3350', borderWidth:1,
+          titleColor:'#e8eaf6', bodyColor:'#8892b0',
+          callbacks: { label: c => ` ${c.label}: ${c.raw} clientes` } }
+      }
+    }
+  });
+}
+
+// ─── BAR CHART ────────────────────────────────────────────────────────────────
+function renderBar() {
+  const d = resolveData();
+  const clients = getClients();
+  const fp = getFilteredPeriods();
+  const ctx = document.getElementById('barChart').getContext('2d');
+  if (barChartInst) barChartInst.destroy();
+
+  const lastP = fp.length ? fp[fp.length-1] : null;
+  const barBadge = document.getElementById('barFilterBadge');
+
+  if (!lastP) {
+    barBadge.textContent = ''; barChartInst = null; return;
+  }
+  barBadge.textContent = (lastP.type==='week'?'📅 ':'🗓 ') + lastP.name;
+  barBadge.className = 'period-filter-badge ' + (lastP.type==='week'?'pf-week':'pf-month');
+  document.getElementById('barTitle').textContent = `Comparativa de Clientes — ${lastP.name}`;
+
+  const sorted = [...clients].sort((a,b)=>(d[b]?d[b][lastP.globalIndex]||0:0)-(d[a]?d[a][lastP.globalIndex]||0:0));
+  const scores = sorted.map(c => d[c] ? +(d[c][lastP.globalIndex]||0).toFixed(1) : 0);
+  const colors = scores.map(s => s>=70?'#00d4aa':s>=40?'#ffd166':s>0?'#ff6b6b':'#2e3350');
+
+  document.getElementById('barChart').style.height = Math.max(80, sorted.length*30)+'px';
+
+  barChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: sorted, datasets:[{ data:scores, backgroundColor:colors, borderRadius:5, borderSkipped:false }] },
+    options: {
+      indexAxis: 'y', responsive: true,
+      plugins: {
+        legend:{ display:false },
+        tooltip:{ backgroundColor:'#22263a', borderColor:'#2e3350', borderWidth:1,
+          titleColor:'#e8eaf6', bodyColor:'#8892b0',
+          callbacks:{ label: c=>` Score: ${c.parsed.x.toFixed(1)}` } }
+      },
+      scales: {
+        x:{ min:0, max:105, grid:{color:'rgba(46,51,80,0.5)'}, ticks:{color:'#8892b0',font:{size:11}} },
+        y:{ grid:{display:false}, ticks:{color:'#e8eaf6',font:{size:11}} }
+      }
+    }
+  });
+}
+
+// ─── TABLE ────────────────────────────────────────────────────────────────────
+function renderTable() {
+  const d = resolveData();
+  const clients = getClients();
+  const fp = getFilteredPeriods();
+
+  const secLabel = currentCategory==='websites' ? 'Advertisers' : 'Publishers';
+  const typeLabel = currentScoreType==='campaigns' ? 'Campaigns' : secLabel;
+  document.getElementById('tableTitle').innerHTML =
+    `Tabla de Scores por Período <span class="score-type-pill">${typeLabel}</span>`;
+
+  if (!fp.length) {
+    document.getElementById('tableWrap').innerHTML = `<p style="color:var(--text-muted);padding:12px 0">Sin períodos para mostrar.</p>`;
+    return;
+  }
+
+  let html = `<table><thead><tr>
+    <th>Cliente</th>
+    ${fp.map(p => `<th>
+      <span class="ph-type-dot ${p.type}"></span>
+      <span class="${p.type==='week'?'ph-week':'ph-month'}">${p.name}</span>
+    </th>`).join('')}
+    <th>Tend.</th><th>Prom.</th>
+  </tr></thead><tbody>`;
+
+  clients.forEach(client => {
+    const allScores = d[client] || Array(periods.length).fill(0);
+    const visibleScores = fp.map(p => allScores[p.globalIndex]||0);
+    const valid = visibleScores.filter(s=>s>0);
+    const avg = valid.length ? valid.reduce((a,b)=>a+b,0)/valid.length : 0;
+    const last = visibleScores[visibleScores.length-1]||0;
+    const prev = visibleScores.length>1 ? visibleScores[visibleScores.length-2]||0 : last;
+    const trend = last>prev+2?'↑':last<prev-2?'↓':'→';
+    const trendColor = last>prev+2?'var(--green)':last<prev-2?'var(--red)':'var(--text-muted)';
+
+    html += `<tr>
+      <td><strong>${client}</strong></td>
+      ${visibleScores.map(s=>`<td>
+        <div class="score-bar-wrap">
+          <span class="score-pill ${scoreClass(s)}">${s===0?'—':s.toFixed(1)}</span>
+          <div class="score-bar"><div class="score-bar-fill" style="width:${s}%;background:${scoreColor(s)}"></div></div>
+        </div></td>`).join('')}
+      <td style="color:${trendColor};font-size:1.1rem;text-align:center">${trend}</td>
+      <td><span class="score-pill ${scoreClass(avg)}">${avg.toFixed(1)}</span></td>
+    </tr>`;
+  });
+
+  // Averages row
+  const avgRow = fp.map(p => {
+    const vals = clients.map(c=>d[c]?(d[c][p.globalIndex]||0):0).filter(v=>v>0);
+    return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+  });
+  const totalAvg = avgRow.filter(v=>v>0).reduce((a,b)=>a+b,0) / (avgRow.filter(v=>v>0).length||1);
+
+  html += `<tr style="background:rgba(108,99,255,0.06);font-weight:700">
+    <td>PROMEDIO GENERAL</td>
+    ${avgRow.map(s=>`<td><span class="score-pill ${scoreClass(s)}">${s.toFixed(1)}</span></td>`).join('')}
+    <td></td>
+    <td><span class="score-pill ${scoreClass(totalAvg)}">${totalAvg.toFixed(1)}</span></td>
+  </tr>`;
+
+  html += '</tbody></table>';
+  document.getElementById('tableWrap').innerHTML = html;
+}
+
+// ─── MAIN RENDER ──────────────────────────────────────────────────────────────
+function render() {
+  currentClient = document.getElementById('clientSelect').value;
+  renderStats();
+  renderTrend();
+  renderDist();
+  renderBar();
+  renderTable();
+}
+
+// ═══ MODAL: AGREGAR PERÍODO ═══════════════════════════════════════════════════
+function openAddModal() {
+  const clients = Object.keys(data.websites.campaigns);
+  let html = '';
+  clients.forEach(c => {
+    const sid = sanitize(c);
+    html += `
+      <div style="border-top:1px solid var(--border);padding:10px 0 4px">
+        <div style="font-size:0.82rem;font-weight:700;color:var(--text);margin-bottom:8px">${c}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="form-group"><label>Websites – Campaigns</label><input type="number" min="0" max="100" placeholder="0–100" id="inp_wc_${sid}"></div>
+          <div class="form-group"><label>Websites – Advertisers</label><input type="number" min="0" max="100" placeholder="0–100" id="inp_wa_${sid}"></div>
+          <div class="form-group"><label>Brands – Campaigns</label><input type="number" min="0" max="100" placeholder="0–100" id="inp_bc_${sid}"></div>
+          <div class="form-group"><label>Brands – Publishers</label><input type="number" min="0" max="100" placeholder="0–100" id="inp_bp_${sid}"></div>
+        </div>
+      </div>`;
+  });
+  document.getElementById('clientInputs').innerHTML = html;
+  document.getElementById('newPeriodName').value = '';
+  document.getElementById('newPeriodType').value = 'week';
+  document.getElementById('addModalOverlay').classList.add('open');
+}
+
+function closeAddModal() { document.getElementById('addModalOverlay').classList.remove('open'); }
+
+function addPeriod() {
+  const name = document.getElementById('newPeriodName').value.trim().toUpperCase();
+  const type = document.getElementById('newPeriodType').value;
+  if (!name) { alert('Por favor ingresa un nombre.'); return; }
+  if (periods.find(p=>p.name===name)) { alert(`"${name}" ya existe.`); return; }
+
+  const clients = Object.keys(data.websites.campaigns);
+  clients.forEach(c => {
+    const sid = sanitize(c);
+    const wc = parseFloat(document.getElementById('inp_wc_'+sid)?.value)||0;
+    const wa = parseFloat(document.getElementById('inp_wa_'+sid)?.value)||0;
+    const bc = parseFloat(document.getElementById('inp_bc_'+sid)?.value)||0;
+    const bp = parseFloat(document.getElementById('inp_bp_'+sid)?.value)||0;
+    data.websites.campaigns[c].push(wc);
+    data.websites.advertisers[c].push(wa);
+    data.brands.campaigns[c].push(bc);
+    data.brands.publishers[c].push(bp);
+  });
+
+  periods.push({ name, type });
+  document.getElementById('lastUpdated').textContent = name;
+  closeAddModal();
+  render();
+}
+
+// ═══ MODAL: EDITAR PERÍODOS ═══════════════════════════════════════════════════
+function openEditModal() {
+  let html = `
+    <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:14px">
+      Edita el nombre y el tipo de cada período. Los cambios se reflejan en todos los gráficos.
+    </p>
+    <div style="display:grid;grid-template-columns:auto 1fr 130px 36px;gap:8px;align-items:center;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:4px">
+      <span style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px">#</span>
+      <span style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px">Nombre</span>
+      <span style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px">Tipo</span>
+      <span></span>
+    </div>`;
+
+  periods.forEach((p, i) => {
+    const tag = p.type==='week'
+      ? `<span class="period-type-tag tag-week">Semana</span>`
+      : `<span class="period-type-tag tag-month">Mes</span>`;
+    html += `
+      <div class="period-edit-row" id="edit-row-${i}">
+        <span style="font-size:0.8rem;color:var(--text-muted);min-width:18px">${i+1}</span>
+        <input type="text" value="${p.name}" id="edit-name-${i}" placeholder="Nombre del período"
+          oninput="document.getElementById('edit-preview-${i}').textContent=this.value||'…'">
+        <select id="edit-type-${i}" onchange="updateEditTag(${i})">
+          <option value="week"  ${p.type==='week' ?'selected':''}>📅 Semanal</option>
+          <option value="month" ${p.type==='month'?'selected':''}>🗓 Mensual</option>
+        </select>
+        <button class="btn-icon" title="Eliminar período" onclick="deletePeriodRow(${i})">×</button>
+      </div>`;
+  });
+
+  document.getElementById('editPeriodsList').innerHTML = html;
+  document.getElementById('editModalOverlay').classList.add('open');
+}
+
+function updateEditTag(i) {
+  // visual feedback on type change (optional, row re-render not needed)
+}
+
+function deletePeriodRow(i) {
+  if (periods.length <= 1) { alert('Debe haber al menos un período.'); return; }
+  if (!confirm(`¿Eliminar el período "${periods[i].name}"? Se eliminarán sus datos de todos los clientes.`)) return;
+
+  // Remove data at index i for all clients/categories
+  ['websites','brands'].forEach(cat => {
+    Object.keys(data[cat]).forEach(scoreType => {
+      Object.keys(data[cat][scoreType]).forEach(client => {
+        data[cat][scoreType][client].splice(i, 1);
+      });
+    });
+  });
+  periods.splice(i, 1);
+  closeEditModal();
+  openEditModal();
+  render();
+}
+
+function closeEditModal() { document.getElementById('editModalOverlay').classList.remove('open'); }
+
+function saveEditedPeriods() {
+  const newNames = periods.map((_, i) => {
+    const v = document.getElementById(`edit-name-${i}`)?.value.trim().toUpperCase();
+    return v || null;
+  });
+
+  // Validate: no empty names, no duplicates
+  for (let i=0; i<newNames.length; i++) {
+    if (!newNames[i]) { alert(`El período #${i+1} no puede tener nombre vacío.`); return; }
+  }
+  const seen = new Set();
+  for (let n of newNames) {
+    if (seen.has(n)) { alert(`Nombre duplicado: "${n}"`); return; }
+    seen.add(n);
+  }
+
+  // Apply
+  periods.forEach((p, i) => {
+    p.name = newNames[i];
+    p.type = document.getElementById(`edit-type-${i}`)?.value || p.type;
+  });
+
+  document.getElementById('lastUpdated').textContent = periods[periods.length-1].name;
+  closeEditModal();
+  render();
+}
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+function sanitize(s) { return s.replace(/\s/g,'_').replace(/[^a-zA-Z0-9_]/g,'X'); }
+
+// close modals on overlay click
+document.getElementById('addModalOverlay').addEventListener('click', e => { if(e.target===e.currentTarget) closeAddModal(); });
+document.getElementById('editModalOverlay').addEventListener('click', e => { if(e.target===e.currentTarget) closeEditModal(); });
+
+// ─── START ────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
